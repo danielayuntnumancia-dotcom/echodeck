@@ -21,13 +21,13 @@ Build and verify EchoDeck end-to-end across its three core layers defined in `SP
 - [x] All server unit tests pass; `/health` and `/ws` verified locally; LAN IP printed cleanly on startup
 
 ### Phase 2: Web Client `960×480` (`client/web/`)
-- [ ] Task 4: Add in-app Settings drawer (`localStorage` for WS URL, Open-Meteo lat/lon, `.ics` URL, night schedule) + `ack` feedback
-- [ ] Task 5: Implement multi-page Stream Deck grid + clean SVG/Unicode icons (`icon` field) + page switcher
-- [ ] Task 6: Implement lightweight `.ics` parser and Google Calendar upcoming events view
-- [ ] Task 7: Implement Night / Idle dimming mode (scheduled hours + inactivity timeout)
+- [x] Task 4: Add in-app Settings drawer (`localStorage` for WS URL, Open-Meteo lat/lon, `.ics` URL, night schedule) + `ack` feedback
+- [x] Task 5: Implement multi-page Stream Deck grid + clean SVG/Unicode icons (`icon` field) + page switcher
+- [x] Task 6: Implement lightweight `.ics` parser and Google Calendar upcoming events view
+- [x] Task 7: Implement Night / Idle dimming mode (scheduled hours + inactivity timeout)
 
 ### Checkpoint: Phase 2 (Web UI Verified)
-- [ ] UI verified at `960×480` in browser/DevTools in both Autonomous mode and Dock mode connected to local `server/main.py`
+- [x] UI verified at `960×480` in browser/DevTools in both Autonomous mode and Dock mode connected to local `server/main.py`
 
 ### Phase 3: Android Kiosk Wrapper (`client/android-kiosk/`)
 - [ ] Task 8: Scaffold minimal Kotlin/Java Android WebView project (landscape `960×480`, immersive fullscreen, `FLAG_KEEP_SCREEN_ON`)

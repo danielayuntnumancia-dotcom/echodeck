@@ -80,12 +80,12 @@
 **Description:** Remove hardcoded dependence on `192.168.1.100` and fixed weather coordinates by adding a lightweight Settings button/modal in `client/web/` persisted in `localStorage` (WS URL, weather latitude/longitude, `.ics` URL, night hours), plus subtle visual feedback on Stream Deck buttons when `ack` arrives.
 
 **Acceptance criteria:**
-- [ ] Changing WS URL in Settings reconnects WebSocket immediately and persists across page reloads.
-- [ ] Default WS URL auto-derives host from `location.hostname` when served from the PC preview, or falls back cleanly to stored setting.
-- [ ] Stream Deck buttons flash success/error state on `ack` message.
+- [x] Changing WS URL in Settings reconnects WebSocket immediately and persists across page reloads.
+- [x] Default WS URL auto-derives host from `location.hostname` when served from the PC preview, or falls back cleanly to stored setting.
+- [x] Stream Deck buttons flash success/error state on `ack` message.
 
 **Verification:**
-- [ ] Browser/DevTools check at `960×480` viewport with zero console errors.
+- [x] Browser/DevTools check at `960×480` viewport with zero console errors.
 
 **Dependencies:** Task 3
 
@@ -102,11 +102,11 @@
 **Description:** Extend `renderDeck(pages)` in `client/web/app.js` and `styles.css` so multiple pages from `config.json` can be switched on touch screens and each button renders an inline SVG/Unicode icon based on `button.icon`.
 
 **Acceptance criteria:**
-- [ ] Multiple pages in `config.json` render page-switcher pills/buttons cleanly inside `960×480`.
-- [ ] Buttons render icons cleanly without external icon font CDNs (works offline).
+- [x] Multiple pages in `config.json` render page-switcher pills/buttons cleanly inside `960×480`.
+- [x] Buttons render icons cleanly without external icon font CDNs (works offline).
 
 **Verification:**
-- [ ] Manual/DevTools visual check at `960×480` with >= 2 pages in `config.json`.
+- [x] Manual/DevTools visual check at `960×480` with >= 2 pages in `config.json`.
 
 **Dependencies:** Task 4
 
@@ -124,11 +124,11 @@
 **Description:** Implement a minimal, zero-dependency `.ics` (VEVENT) parser in `client/web/app.js` supporting `SUMMARY`, `DTSTART`, `DTEND`, and upcoming filtering, fetching via `AndroidBridge` when available or standard `fetch` (plus optional local test sample).
 
 **Acceptance criteria:**
-- [ ] Valid `.ics` text parses into today's/upcoming sorted events displayed in `#calendar-list`.
-- [ ] Missing URL, offline state, or parse failure degrades gracefully without breaking clock/weather/WebSocket.
+- [x] Valid `.ics` text parses into today's/upcoming sorted events displayed in `#calendar-list`.
+- [x] Missing URL, offline state, or parse failure degrades gracefully without breaking clock/weather/WebSocket.
 
 **Verification:**
-- [ ] Pure-JS parser verified against sample `.ics` strings (via Node/browser console check).
+- [x] Pure-JS parser verified against sample `.ics` strings (via Node/browser console check).
 
 **Dependencies:** Task 4
 
@@ -144,11 +144,11 @@
 **Description:** Add scheduled night palette/dimming (e.g. dark amber low-glare overlay between configurable hours) and optional inactivity dimming that restores immediately on touch.
 
 **Acceptance criteria:**
-- [ ] Night mode activates automatically within configured hours or inactivity threshold.
-- [ ] Touching anywhere wakes the screen cleanly without firing underlying deck buttons accidentally on wake.
+- [x] Night mode activates automatically within configured hours or inactivity threshold.
+- [x] Touching anywhere wakes the screen cleanly without firing underlying deck buttons accidentally on wake.
 
 **Verification:**
-- [ ] Browser/DevTools check simulating night schedule and touch wake at `960×480`.
+- [x] Browser/DevTools check simulating night schedule and touch wake at `960×480`.
 
 **Dependencies:** Task 4
 
@@ -162,9 +162,9 @@
 ---
 
 ## Checkpoint: After Tasks 4-7 (Phase 2 Web UI)
-- [ ] `960×480` layout fits with zero overflow/scrollbars on all views
-- [ ] Autonomous ↔ Dock mode transition verified by starting and stopping `server/main.py`
-- [ ] Review with user before starting Phase 3
+- [x] `960×480` layout fits with zero overflow/scrollbars on all views
+- [x] Autonomous ↔ Dock mode transition verified by starting and stopping `server/main.py`
+- [x] Review with user before starting Phase 3
 
 ---
 

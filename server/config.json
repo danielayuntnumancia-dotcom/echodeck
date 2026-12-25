@@ -51,6 +51,62 @@
           }
         }
       ]
+    },
+    {
+      "id": "media",
+      "title": "Multimedia",
+      "buttons": [
+        {
+          "id": "media_prev",
+          "label": "Anterior",
+          "icon": "skip-back",
+          "color": "#1e40af",
+          "action": {
+            "type": "hotkey",
+            "value": ["prevtrack"]
+          }
+        },
+        {
+          "id": "media_play",
+          "label": "Play / Pausa",
+          "icon": "play",
+          "color": "#15803d",
+          "action": {
+            "type": "hotkey",
+            "value": ["playpause"]
+          }
+        },
+        {
+          "id": "media_next",
+          "label": "Siguiente",
+          "icon": "skip-forward",
+          "color": "#1e40af",
+          "action": {
+            "type": "hotkey",
+            "value": ["nexttrack"]
+          }
+        },
+        {
+          "id": "vol_down",
+          "label": "Bajar Vol",
+          "icon": "volume-1",
+          "color": "#334155",
+          "action": {
+            "type": "hotkey",
+            "value": ["volumedown"]
+          }
+        },
+        {
+          "id": "vol_up",
+          "label": "Subir Vol",
+          "icon": "volume-2",
+          "color": "#0369a1",
+          "action": {
+            "type": "hotkey",
+            "value": ["volumeup"]
+          }
+        }
+      ]
     }
   ]
 }
