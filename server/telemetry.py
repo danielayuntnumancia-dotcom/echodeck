@@ -19,12 +19,16 @@ def _parse_float(value_str: Optional[str]) -> Optional[float]:
 
 
 def _walk_sensors(
-    node: Dict[str, Any], result: Dict[str, Any], parent_text: str = ""
+    node: Dict[str, Any], result: Dict[str, Any], path_text: str = ""
 ) -> None:
     """Recursively extract CPU, GPU, RAM, and primary disk metrics from an LHM node tree."""
     text = node.get("Text", "")
     value = node.get("Value", "")
     sensor_id = node.get("SensorId", "")
+    full_path = f"{path_text}/{text}" if path_text else text
+    is_virtual_mem = (
+        "virtual" in full_path.lower() or "/vram/" in sensor_id.lower()
+    )
 
     if "CPU Total" in text and "%" in value and result.get("cpu_load") is None:
         result["cpu_load"] = _parse_float(value)
@@ -40,31 +44,28 @@ def _walk_sensors(
         result["gpu_temp"] = _parse_float(value)
     elif (
         "Memory Used" in text
-        and "Virtual" not in text
-        and "Virtual" not in parent_text
+        and not is_virtual_mem
         and "GB" in value
         and result.get("ram_used_gb") is None
     ):
         result["ram_used_gb"] = _parse_float(value)
     elif (
         "Memory Available" in text
-        and "Virtual" not in text
-        and "Virtual" not in parent_text
+        and not is_virtual_mem
         and "GB" in value
         and result.get("ram_available_gb") is None
     ):
         result["ram_available_gb"] = _parse_float(value)
     elif "Used Space" in text and "%" in value:
         is_c_drive = (
-            "c:" in parent_text.lower()
-            or "c:" in text.lower()
+            "c:" in full_path.lower()
             or "/c/" in sensor_id.lower()
         )
         if is_c_drive or result.get("disk_c_pct") is None:
             result["disk_c_pct"] = _parse_float(value)
 
     for child in node.get("Children", []):
-        _walk_sensors(child, result, text)
+        _walk_sensors(child, result, full_path)
 
 
 async def fetch_telemetry(lhm_url: str = "http://localhost:8085/data.json") -> Dict[str, Any]:

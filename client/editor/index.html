@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EchoDeck — Editor de Stream Deck</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="shell">
+    <header class="header">
+      <div class="brand">
+        <h1>Editor de Stream Deck</h1>
+        <span id="save-status" class="badge" role="status" aria-live="polite">Cargado</span>
+      </div>
+      <div class="header-actions">
+        <a class="btn btn-secondary" href="/preview/" target="_blank" rel="noopener">Vista previa Echo</a>
+        <button type="button" id="btn-reload" class="btn btn-secondary">Recargar</button>
+        <button type="button" id="btn-save" class="btn btn-primary">Guardar y aplicar</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="panel panel-grid">
+        <div class="pages-bar">
+          <div id="page-tabs" class="page-tabs" role="tablist" aria-label="Páginas"></div>
+          <div class="page-actions">
+            <button type="button" id="btn-add-page" class="btn btn-sm">+ Página</button>
+            <button type="button" id="btn-rename-page" class="btn btn-sm">Renombrar</button>
+            <button type="button" id="btn-del-page" class="btn btn-sm btn-danger">Borrar página</button>
+          </div>
+        </div>
+
+        <div class="preview-frame">
+          <div class="preview-label">Vista aproximada en Echo Show 5 (cuadrícula 4 columnas)</div>
+          <div id="grid-preview" class="grid-preview"></div>
+        </div>
+
+        <div class="grid-footer">
+          <button type="button" id="btn-add-button" class="btn btn-primary">+ Añadir botón</button>
+          <span class="hint">Haz clic en un botón para editar su tamaño, color, icono o archivo.</span>
+        </div>
+      </section>
+
+      <aside class="panel panel-inspector">
+        <h2>Propiedades del botón</h2>
+        <div id="inspector-empty" class="empty-state">
+          Selecciona un botón o pulsa <strong>+ Añadir botón</strong>.
+        </div>
+
+        <form id="inspector-form" class="inspector-form" hidden>
+          <div class="row-2">
+            <label class="field" for="f-label">
+              <span>Etiqueta</span>
+              <input id="f-label" type="text" maxlength="48" required />
+            </label>
+            <label class="field" for="f-id">
+              <span>ID único</span>
+              <input id="f-id" type="text" maxlength="64" required />
+            </label>
+          </div>
+
+          <div class="field">
+            <span>Tamaño en cuadrícula</span>
+            <div id="size-group" class="pill-group" role="group" aria-label="Tamaño">
+              <button type="button" class="pill" data-size="1x1">1×1</button>
+              <button type="button" class="pill" data-size="2x1">2×1 (Ancho)</button>
+              <button type="button" class="pill" data-size="1x2">1×2 (Alto)</button>
+              <button type="button" class="pill" data-size="2x2">2×2 (Grande)</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <span>Color</span>
+            <div class="color-row">
+              <input id="f-color" type="color" />
+              <div id="color-swatches" class="swatches"></div>
+            </div>
+          </div>
+
+          <div class="field">
+            <span>Icono</span>
+            <div id="icon-picker" class="icon-picker" role="group" aria-label="Icono"></div>
+          </div>
+
+          <div class="field">
+            <label for="f-action-type"><span>Tipo de acción</span></label>
+            <select id="f-action-type">
+              <option value="open_file">Abrir archivo o carpeta del PC</option>
+              <option value="command">Programa o comando Windows</option>
+              <option value="hotkey">Atajo de teclado / multimedia</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="f-action-value"><span id="f-action-label">Ruta o comando</span></label>
+            <input id="f-action-value" type="text" required />
+            <div id="file-picker-tools" class="inline-tools">
+              <button type="button" id="btn-pick-file" class="btn btn-sm">Elegir archivo...</button>
+              <button type="button" id="btn-pick-folder" class="btn btn-sm">Elegir carpeta...</button>
+            </div>
+            <div id="hotkey-presets" class="inline-tools" hidden>
+              <button type="button" class="btn btn-xs" data-hotkey="playpause">Play/Pausa</button>
+              <button type="button" class="btn btn-xs" data-hotkey="volumemute">Mute</button>
+              <button type="button" class="btn btn-xs" data-hotkey="volumeup">Subir Vol</button>
+              <button type="button" class="btn btn-xs" data-hotkey="volumedown">Bajar Vol</button>
+              <button type="button" class="btn btn-xs" data-hotkey="ctrl, shift, m">Ctrl+Shift+M</button>
+            </div>
+          </div>
+
+          <div class="inspector-footer">
+            <button type="button" id="btn-move-prev" class="btn btn-sm">← Mover</button>
+            <button type="button" id="btn-move-next" class="btn btn-sm">Mover →</button>
+            <button type="button" id="btn-dup-button" class="btn btn-sm">Duplicar</button>
+            <button type="button" id="btn-del-button" class="btn btn-sm btn-danger">Eliminar</button>
+          </div>
+        </form>
+      </aside>
+    </main>
+  </div>
+
+  <script src="editor.js"></script>
+</body>
+</html>

@@ -306,7 +306,21 @@ main {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   grid-auto-rows: 1fr;
+  grid-auto-flow: dense;
   gap: 10px;
+}
+
+.deck-btn.size-2x1 {
+  grid-column: span 2;
+}
+
+.deck-btn.size-1x2 {
+  grid-row: span 2;
+}
+
+.deck-btn.size-2x2 {
+  grid-column: span 2;
+  grid-row: span 2;
 }
 
 .deck-btn {

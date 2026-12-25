@@ -3,7 +3,7 @@
     "host": "0.0.0.0",
     "port": 8765,
     "telemetry_interval_sec": 1.0,
-    "lhm_url": "http://localhost:8085/data.json"
+    "lhm_url": "http://127.0.0.1:8085/data.json"
   },
   "pages": [
     {

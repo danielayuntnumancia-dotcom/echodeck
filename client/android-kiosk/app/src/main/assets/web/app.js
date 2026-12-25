@@ -102,6 +102,27 @@ const ICON_PATHS = {
     "M4 17l6-6-6-6",
     "M12 19h8",
   ],
+  file: [
+    "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z",
+    "M14 2v6h6",
+    "M16 13H8",
+    "M16 17H8",
+  ],
+  mic: [
+    "M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z",
+    "M19 10v2a7 7 0 0 1-14 0v-2",
+    "M12 19v4",
+    "M8 23h8",
+  ],
+  music: [
+    "M9 18V5l12-2v13",
+    "M6 18a3 3 0 1 0 0 .01",
+    "M18 16a3 3 0 1 0 0 .01",
+  ],
+  power: [
+    "M18.36 6.64a9 9 0 1 1-12.73 0",
+    "M12 2v10",
+  ],
   default: [
     "M4 4h6v6H4z",
     "M14 4h6v6h-6z",
@@ -412,9 +433,11 @@ function renderDeckButtons(page) {
   grid.innerHTML = "";
   const buttons = page?.buttons || [];
   buttons.forEach((b) => {
+    const validSizes = new Set(["1x1", "2x1", "1x2", "2x2"]);
+    const size = validSizes.has(b.size) ? b.size : "1x1";
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = "deck-btn";
+    btn.className = `deck-btn size-${size}`;
     btn.dataset.actionId = b.id;
     btn.style.background = b.color || "#2563eb";
     btn.appendChild(createIconNode(b.icon));

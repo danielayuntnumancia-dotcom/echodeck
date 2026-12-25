@@ -90,6 +90,44 @@ def test_walk_sensors_ignores_virtual_memory_after_physical_ram():
     assert result["ram_available_gb"] == 22.0
 
 
+def test_walk_sensors_ignores_virtual_memory_hardware_subtree():
+    tree = {
+        "Text": "PC",
+        "Children": [
+            {
+                "Text": "Virtual Memory",
+                "Children": [
+                    {
+                        "Text": "Data",
+                        "Children": [
+                            {"Text": "Memory Used", "Value": "16,9 GB", "SensorId": "/vram/data/2"},
+                            {"Text": "Memory Available", "Value": "17,1 GB", "SensorId": "/vram/data/3"},
+                        ],
+                    }
+                ],
+            },
+            {
+                "Text": "Total Memory",
+                "Children": [
+                    {
+                        "Text": "Data",
+                        "Children": [
+                            {"Text": "Memory Used", "Value": "14,1 GB", "SensorId": "/ram/data/0"},
+                            {"Text": "Memory Available", "Value": "17,9 GB", "SensorId": "/ram/data/1"},
+                        ],
+                    }
+                ],
+            },
+        ],
+    }
+
+    result = _empty_result()
+    _walk_sensors(tree, result)
+
+    assert result["ram_used_gb"] == 14.1
+    assert result["ram_available_gb"] == 17.9
+
+
 def test_walk_sensors_supports_amd_tctl_and_disk_fallback():
     tree = {
         "Text": "PC",

@@ -97,3 +97,41 @@ def test_execute_action_rejects_unsupported_type():
     ok, detail = actions.execute_action(SAMPLE_CONFIG, "unsupported")
     assert ok is False
     assert "no soportado" in detail.lower()
+
+
+def test_execute_open_file_launches_existing_path(monkeypatch, tmp_path):
+    target = tmp_path / "notas.txt"
+    target.write_text("hola", encoding="utf-8")
+
+    opened = []
+    monkeypatch.setattr(actions.os, "startfile", lambda p: opened.append(p), raising=False)
+
+    cfg = {
+        "pages": [
+            {
+                "id": "main",
+                "title": "Principal",
+                "buttons": [
+                    {
+                        "id": "open_notes",
+                        "label": "Notas",
+                        "action": {"type": "open_file", "value": str(target)},
+                    },
+                    {
+                        "id": "open_missing",
+                        "label": "Missing",
+                        "action": {"type": "open_file", "value": str(tmp_path / "missing.txt")},
+                    },
+                ],
+            }
+        ]
+    }
+
+    ok, detail = actions.execute_action(cfg, "open_notes")
+    assert ok is True
+    assert "open_notes" in detail
+    assert opened == [str(target)]
+
+    ok_missing, detail_missing = actions.execute_action(cfg, "open_missing")
+    assert ok_missing is False
+    assert "no encontrado" in detail_missing.lower()

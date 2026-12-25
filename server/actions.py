@@ -1,4 +1,6 @@
+import os
 import subprocess
+from pathlib import Path
 from typing import Dict, Any, Tuple
 
 try:
@@ -42,6 +44,18 @@ def execute_action(config: Dict[str, Any], action_id: str) -> Tuple[bool, str]:
                 return False, "pyautogui no instalado"
             pyautogui.hotkey(*value)
             return True, f"Hotkey ejecutada: {action_id}"
+        if action_type == "open_file":
+            if not isinstance(value, str) or not value.strip():
+                return False, f"Ruta vacia o invalida: {action_id}"
+            expanded = os.path.expandvars(os.path.expanduser(value.strip()))
+            target = Path(expanded)
+            if not target.exists():
+                return False, f"Archivo no encontrado: {target}"
+            startfile = getattr(os, "startfile", None)
+            if startfile is None:
+                return False, "open_file solo esta soportado en Windows"
+            startfile(str(target))
+            return True, f"Archivo abierto: {action_id}"
         return False, f"Tipo de accion no soportado: {action_type}"
     except Exception as exc:
         return False, str(exc)
