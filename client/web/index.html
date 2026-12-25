@@ -68,9 +68,13 @@
           <button type="button" id="btn-settings-close" class="btn-secondary" aria-label="Cerrar ajustes">Cerrar</button>
         </div>
         <div class="settings-grid">
-          <label class="field field-wide" for="cfg-ws-url">
+          <label class="field" for="cfg-ws-url">
             <span>WebSocket del PC</span>
             <input id="cfg-ws-url" name="wsUrl" type="text" placeholder="ws://192.168.1.153:8765/ws" autocomplete="off" />
+          </label>
+          <label class="field" for="cfg-profile">
+            <span>Perfil de dispositivo</span>
+            <input id="cfg-profile" name="deviceProfile" type="text" placeholder="default" maxlength="32" autocomplete="off" />
           </label>
           <label class="field" for="cfg-lat">
             <span>Latitud (Open-Meteo)</span>

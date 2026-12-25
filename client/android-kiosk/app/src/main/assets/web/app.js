@@ -14,6 +14,7 @@ function getDefaultWsUrl() {
 function getDefaultSettings() {
   return {
     wsUrl: getDefaultWsUrl(),
+    deviceProfile: "default",
     weatherLat: 40.07,
     weatherLon: -3.85,
     icsUrl: "",
@@ -21,6 +22,11 @@ function getDefaultSettings() {
     nightEnd: "07:00",
     autoNight: false,
   };
+}
+
+function normalizeProfile(raw) {
+  const cleaned = typeof raw === "string" ? raw.trim() : "";
+  return /^[a-zA-Z0-9_-]{1,32}$/.test(cleaned) ? cleaned : "default";
 }
 
 function loadSettings() {
@@ -31,6 +37,7 @@ function loadSettings() {
     const parsed = JSON.parse(raw);
     return {
       wsUrl: typeof parsed.wsUrl === "string" && parsed.wsUrl.trim() ? parsed.wsUrl.trim() : defaults.wsUrl,
+      deviceProfile: normalizeProfile(parsed.deviceProfile),
       weatherLat: Number.isFinite(Number(parsed.weatherLat)) ? Number(parsed.weatherLat) : defaults.weatherLat,
       weatherLon: Number.isFinite(Number(parsed.weatherLon)) ? Number(parsed.weatherLon) : defaults.weatherLon,
       icsUrl: typeof parsed.icsUrl === "string" ? parsed.icsUrl.trim() : defaults.icsUrl,
@@ -499,6 +506,12 @@ function updateTelemetry(d) {
   document.getElementById("m-disk").textContent = d.disk_c_pct != null ? `${d.disk_c_pct}%` : "--%";
 }
 
+function buildWsUrlWithProfile(baseUrl, profile) {
+  if (!profile || profile === "default") return baseUrl;
+  const sep = baseUrl.includes("?") ? "&" : "?";
+  return `${baseUrl}${sep}profile=${encodeURIComponent(profile)}`;
+}
+
 function connectWS() {
   clearTimeout(reconnectTimer);
   if (!/^wss?:\/\/.+/.test(settings.wsUrl)) {
@@ -512,7 +525,7 @@ function connectWS() {
   }
 
   manualClose = false;
-  const socket = new WebSocket(settings.wsUrl);
+  const socket = new WebSocket(buildWsUrlWithProfile(settings.wsUrl, settings.deviceProfile));
   ws = socket;
 
   socket.onopen = () => {
@@ -538,6 +551,7 @@ function connectWS() {
 
 function openSettingsModal() {
   document.getElementById("cfg-ws-url").value = settings.wsUrl;
+  document.getElementById("cfg-profile").value = settings.deviceProfile || "default";
   document.getElementById("cfg-lat").value = String(settings.weatherLat);
   document.getElementById("cfg-lon").value = String(settings.weatherLon);
   document.getElementById("cfg-ics-url").value = settings.icsUrl;
@@ -569,6 +583,7 @@ document.getElementById("btn-settings-cancel").addEventListener("click", closeSe
 document.getElementById("settings-form").addEventListener("submit", (ev) => {
   ev.preventDefault();
   const wsUrl = document.getElementById("cfg-ws-url").value.trim();
+  const rawProfile = document.getElementById("cfg-profile").value.trim() || "default";
   const weatherLat = Number(document.getElementById("cfg-lat").value);
   const weatherLon = Number(document.getElementById("cfg-lon").value);
   const icsUrl = document.getElementById("cfg-ics-url").value.trim();
@@ -582,17 +597,22 @@ document.getElementById("settings-form").addEventListener("submit", (ev) => {
     errEl.hidden = false;
     return;
   }
+  if (!/^[a-zA-Z0-9_-]{1,32}$/.test(rawProfile)) {
+    errEl.textContent = "El perfil solo puede usar letras, números, '-' o '_'";
+    errEl.hidden = false;
+    return;
+  }
   if (!Number.isFinite(weatherLat) || !Number.isFinite(weatherLon)) {
     errEl.textContent = "Latitud y longitud deben ser números válidos";
     errEl.hidden = false;
     return;
   }
 
-  const wsChanged = wsUrl !== settings.wsUrl;
+  const wsChanged = wsUrl !== settings.wsUrl || rawProfile !== settings.deviceProfile;
   const weatherChanged = weatherLat !== settings.weatherLat || weatherLon !== settings.weatherLon;
   const icsChanged = icsUrl !== settings.icsUrl;
 
-  settings = { wsUrl, weatherLat, weatherLon, icsUrl, nightStart, nightEnd, autoNight };
+  settings = { wsUrl, deviceProfile: rawProfile, weatherLat, weatherLon, icsUrl, nightStart, nightEnd, autoNight };
   saveSettings(settings);
   closeSettingsModal();
 

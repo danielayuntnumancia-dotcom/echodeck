@@ -50,6 +50,8 @@ const SWATCH_COLORS = [
 ];
 
 let pages = [];
+let profileNames = ["default"];
+let currentProfile = "default";
 let activePageIdx = 0;
 let selectedBtnIdx = -1;
 let isDirty = false;
@@ -226,7 +228,21 @@ function renderInspector() {
     : rawVal || "";
 }
 
+function renderProfileSelect() {
+  const select = document.getElementById("profile-select");
+  select.innerHTML = "";
+  profileNames.forEach((name) => {
+    const opt = document.createElement("option");
+    opt.value = name;
+    opt.textContent = name === "default" ? "default (Echo Show)" : name;
+    select.appendChild(opt);
+  });
+  select.value = currentProfile;
+  document.getElementById("btn-del-profile").disabled = currentProfile === "default";
+}
+
 function renderAll() {
+  renderProfileSelect();
   renderPagesBar();
   renderGridPreview();
   renderInspector();
@@ -271,14 +287,16 @@ function initStaticPickers() {
   });
 }
 
-async function loadFromServer() {
+async function loadFromServer(targetProfile = currentProfile) {
   setStatus("Cargando...");
-  const res = await fetch("/api/config");
+  const res = await fetch(`/api/config?profile=${encodeURIComponent(targetProfile)}`);
   if (!res.ok) {
     setStatus("Error al cargar", "err");
     return;
   }
   const data = await res.json();
+  currentProfile = data.profile || targetProfile || "default";
+  profileNames = Array.isArray(data.profiles) && data.profiles.length ? data.profiles : ["default"];
   pages = (data.pages || []).map((p) => ({
     id: p.id,
     title: p.title,
@@ -292,13 +310,13 @@ async function loadFromServer() {
   activePageIdx = 0;
   selectedBtnIdx = pages[0]?.buttons?.length ? 0 : -1;
   isDirty = false;
-  setStatus("Sincronizado", "ok");
+  setStatus(`Sincronizado (${currentProfile})`, "ok");
   renderAll();
 }
 
 async function saveToServer() {
   setStatus("Guardando...");
-  const res = await fetch("/api/config", {
+  const res = await fetch(`/api/config?profile=${encodeURIComponent(currentProfile)}`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ pages }),
@@ -311,8 +329,12 @@ async function saveToServer() {
     return;
   }
 
+  const saved = await res.json();
+  currentProfile = saved.profile || currentProfile;
+  profileNames = Array.isArray(saved.profiles) ? saved.profiles : profileNames;
   isDirty = false;
-  setStatus("Guardado y aplicado al Echo Show", "ok");
+  setStatus(`Guardado (${currentProfile})`, "ok");
+  renderProfileSelect();
 }
 
 async function pickNativePath(mode) {
@@ -340,8 +362,43 @@ async function pickNativePath(mode) {
   }
 }
 
-document.getElementById("btn-reload").onclick = loadFromServer;
+document.getElementById("btn-reload").onclick = () => loadFromServer(currentProfile);
 document.getElementById("btn-save").onclick = saveToServer;
+
+document.getElementById("profile-select").addEventListener("change", (ev) => {
+  const next = ev.target.value;
+  if (isDirty && !confirm("Tienes cambios sin guardar. ¿Cambiar de perfil y descartarlos?")) {
+    ev.target.value = currentProfile;
+    return;
+  }
+  loadFromServer(next);
+});
+
+document.getElementById("btn-add-profile").onclick = async () => {
+  const raw = prompt("Nombre del perfil (ej. tablet):", "tablet");
+  if (!raw || !raw.trim()) return;
+  const name = raw.trim().replace(/[^a-zA-Z0-9_-]+/g, "-").slice(0, 32);
+  if (!name || name === "default" || profileNames.includes(name)) {
+    alert("Ese perfil ya existe o no es válido.");
+    return;
+  }
+  currentProfile = name;
+  await saveToServer();
+  await loadFromServer(name);
+};
+
+document.getElementById("btn-del-profile").onclick = async () => {
+  if (currentProfile === "default") return;
+  if (!confirm(`¿Eliminar el perfil "${currentProfile}"?`)) return;
+  const res = await fetch(`/api/config?profile=${encodeURIComponent(currentProfile)}`, {
+    method: "DELETE",
+  });
+  if (!res.ok) {
+    setStatus("No se pudo eliminar el perfil", "err");
+    return;
+  }
+  await loadFromServer("default");
+};
 
 document.getElementById("btn-add-page").onclick = () => {
   const title = prompt("Nombre de la nueva página:", "Atajos");

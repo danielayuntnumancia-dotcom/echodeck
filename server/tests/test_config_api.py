@@ -9,8 +9,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import main
 
 
-def test_get_and_put_config_updates_file_and_broadcasts_ws(monkeypatch, tmp_path):
+def test_get_and_put_config_updates_local_file_and_broadcasts_ws(monkeypatch, tmp_path):
     cfg_file = tmp_path / "config.json"
+    local_cfg_file = tmp_path / "config.local.json"
     initial_cfg = {
         "server": {
             "host": "0.0.0.0",
@@ -37,6 +38,7 @@ def test_get_and_put_config_updates_file_and_broadcasts_ws(monkeypatch, tmp_path
     }
     cfg_file.write_text(json.dumps(initial_cfg), encoding="utf-8")
     monkeypatch.setattr(main, "CONFIG_PATH", cfg_file)
+    monkeypatch.setattr(main, "LOCAL_CONFIG_PATH", local_cfg_file)
 
     async def fake_fetch_telemetry(_url: str):
         return {
@@ -89,15 +91,20 @@ def test_get_and_put_config_updates_file_and_broadcasts_ws(monkeypatch, tmp_path
         assert pushed["type"] == "config"
         assert pushed["pages"][0]["buttons"][0]["id"] == "btn_big"
 
-    saved = json.loads(cfg_file.read_text(encoding="utf-8"))
-    assert saved["server"]["port"] == 8765
-    assert saved["pages"][0]["buttons"][0]["size"] == "2x1"
+    base_saved = json.loads(cfg_file.read_text(encoding="utf-8"))
+    assert base_saved["pages"][0]["buttons"][0]["id"] == "btn_1"
+
+    local_saved = json.loads(local_cfg_file.read_text(encoding="utf-8"))
+    assert local_saved["server"]["port"] == 8765
+    assert local_saved["pages"][0]["buttons"][0]["size"] == "2x1"
 
 
 def test_put_config_rejects_invalid_size_or_duplicate_ids(monkeypatch, tmp_path):
     cfg_file = tmp_path / "config.json"
+    local_cfg_file = tmp_path / "config.local.json"
     cfg_file.write_text(json.dumps({"server": {}, "pages": []}), encoding="utf-8")
     monkeypatch.setattr(main, "CONFIG_PATH", cfg_file)
+    monkeypatch.setattr(main, "LOCAL_CONFIG_PATH", local_cfg_file)
 
     client = TestClient(main.app)
     bad = {
@@ -120,3 +127,88 @@ def test_put_config_rejects_invalid_size_or_duplicate_ids(monkeypatch, tmp_path)
     }
     res = client.put("/api/config", json=bad)
     assert res.status_code == 422
+
+
+def test_device_profiles_isolated_in_api_and_ws(monkeypatch, tmp_path):
+    cfg_file = tmp_path / "config.json"
+    local_cfg_file = tmp_path / "config.local.json"
+    initial_cfg = {
+        "server": {"telemetry_interval_sec": 1.0, "lhm_url": "http://127.0.0.1:8085/data.json"},
+        "pages": [
+            {
+                "id": "main",
+                "title": "Echo",
+                "buttons": [
+                    {
+                        "id": "echo_btn",
+                        "label": "EchoBtn",
+                        "icon": "video",
+                        "color": "#2563eb",
+                        "size": "1x1",
+                        "action": {"type": "command", "value": "echo 1"},
+                    }
+                ],
+            }
+        ],
+    }
+    cfg_file.write_text(json.dumps(initial_cfg), encoding="utf-8")
+    monkeypatch.setattr(main, "CONFIG_PATH", cfg_file)
+    monkeypatch.setattr(main, "LOCAL_CONFIG_PATH", local_cfg_file)
+
+    async def fake_fetch_telemetry(_url: str):
+        return {"cpu_load": 5.0}
+
+    executed = []
+    monkeypatch.setattr(main, "fetch_telemetry", fake_fetch_telemetry)
+    monkeypatch.setattr(
+        main,
+        "execute_action",
+        lambda cfg, aid: (
+            executed.append((cfg["pages"][0]["buttons"][0]["id"], aid)) or True,
+            f"ok:{aid}",
+        ),
+    )
+
+    client = TestClient(main.app)
+
+    tablet_pages = [
+        {
+            "id": "office",
+            "title": "Despacho",
+            "buttons": [
+                {
+                    "id": "tablet_btn",
+                    "label": "TabletBtn",
+                    "icon": "file",
+                    "color": "#15803d",
+                    "size": "2x1",
+                    "action": {"type": "open_file", "value": str(tmp_path)},
+                }
+            ],
+        }
+    ]
+    res_put = client.put("/api/config?profile=tablet", json={"pages": tablet_pages})
+    assert res_put.status_code == 200
+    assert res_put.json()["profile"] == "tablet"
+    assert set(res_put.json()["profiles"]) == {"default", "tablet"}
+
+    res_default = client.get("/api/config?profile=default")
+    assert res_default.status_code == 200
+    assert res_default.json()["pages"][0]["buttons"][0]["id"] == "echo_btn"
+
+    with client.websocket_connect("/ws?profile=tablet") as ws_tablet:
+        cfg_msg = ws_tablet.receive_json()
+        assert cfg_msg["type"] == "config"
+        assert cfg_msg["pages"][0]["buttons"][0]["id"] == "tablet_btn"
+
+        ws_tablet.send_json({"type": "action", "action_id": "tablet_btn"})
+        ack = ws_tablet.receive_json()
+        while ack.get("type") == "telemetry":
+            ack = ws_tablet.receive_json()
+        assert ack["ok"] is True
+        assert executed[-1] == ("tablet_btn", "tablet_btn")
+
+    assert client.delete("/api/config?profile=default").status_code == 422
+    res_del = client.delete("/api/config?profile=tablet")
+    assert res_del.status_code == 200
+    assert res_del.json()["profiles"] == ["default"]

@@ -24,7 +24,8 @@ local.properties
 *.aab
 .vscode/
 
-# OS & logs
+# OS & logs & local server config
 .DS_Store
 Thumbs.db
 *.log
+server/config.local.json

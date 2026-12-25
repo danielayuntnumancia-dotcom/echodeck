@@ -19,6 +19,10 @@ def test_health_and_preview_routes():
     assert preview.status_code == 200
     assert "EchoDeck" in preview.text
 
+    editor = client.get("/editor/")
+    assert editor.status_code == 200
+    assert "Editor de Stream Deck" in editor.text
+
 
 def test_websocket_config_telemetry_action_and_invalid_json(monkeypatch):
     async def fake_fetch_telemetry(_url: str):

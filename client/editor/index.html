@@ -15,6 +15,12 @@
         <span id="save-status" class="badge" role="status" aria-live="polite">Cargado</span>
       </div>
       <div class="header-actions">
+        <div class="profile-bar">
+          <label for="profile-select" class="profile-label">Perfil:</label>
+          <select id="profile-select" class="profile-select"></select>
+          <button type="button" id="btn-add-profile" class="btn btn-sm">+ Perfil</button>
+          <button type="button" id="btn-del-profile" class="btn btn-sm btn-danger">Borrar</button>
+        </div>
         <a class="btn btn-secondary" href="/preview/" target="_blank" rel="noopener">Vista previa Echo</a>
         <button type="button" id="btn-reload" class="btn btn-secondary">Recargar</button>
         <button type="button" id="btn-save" class="btn btn-primary">Guardar y aplicar</button>

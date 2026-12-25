@@ -46,3 +46,9 @@ Comprobación rápida de salud:
 
 - **EchoDeck Host en segundo plano:** ejecuta `powershell -ExecutionPolicy Bypass -File server\start-echodeck.ps1` (o usa el acceso directo `EchoDeckHost.lnk` en la carpeta `shell:startup` para iniciarlo automáticamente al entrar en Windows).
 - **LibreHardwareMonitor:** ábrelo y deja activadas en `Options` las opciones `Remote Web Server → Run` (puerto `8085`), `Run On Windows Startup`, `Start Minimized` y `Minimize On Close`.
+
+## Editor visual y perfiles por dispositivo
+
+- Abre `http://127.0.0.1:8765/editor/` en tu navegador para editar páginas, tamaños de botón (`1x1`, `2x1`, `1x2`, `2x2`), colores, iconos y accesos a archivos/carpetas del PC.
+- El servidor guarda los cambios en `server/config.local.json` (ignorado por Git) para que cada PC mantenga su propia configuración sin conflictos al hacer `git pull`.
+- En el editor puedes crear perfiles distintos (ej. `default`, `tablet`) y elegir en **Ajustes** de cada dispositivo qué perfil usa (`ws://<IP>:8765/ws?profile=tablet`).

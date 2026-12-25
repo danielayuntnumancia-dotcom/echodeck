@@ -1,12 +1,13 @@
 import asyncio
 import json
 import os
+import re
 import socket
 import sys
 from pathlib import Path
 from typing import Any, Awaitable, Callable, Dict, List, Literal, Optional, Set, Union
 
-from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -15,8 +16,10 @@ from telemetry import fetch_telemetry
 
 BASE_DIR = Path(__file__).resolve().parent
 CONFIG_PATH = BASE_DIR / "config.json"
+LOCAL_CONFIG_PATH = BASE_DIR / "config.local.json"
 WEB_CLIENT_DIR = BASE_DIR.parent / "client" / "web"
 EDITOR_CLIENT_DIR = BASE_DIR.parent / "client" / "editor"
+PROFILE_RE = re.compile(r"^[a-zA-Z0-9_-]{1,32}$")
 
 ButtonSize = Literal["1x1", "2x1", "1x2", "2x2"]
 ActionType = Literal["command", "hotkey", "open_file"]
@@ -97,17 +100,55 @@ class PickFileRequest(BaseModel):
 
 
 def load_config() -> Dict[str, Any]:
-    with CONFIG_PATH.open("r", encoding="utf-8") as f:
+    """Load per-PC config.local.json if present, falling back to template config.json."""
+    source = LOCAL_CONFIG_PATH if LOCAL_CONFIG_PATH.exists() else CONFIG_PATH
+    with source.open("r", encoding="utf-8") as f:
         return json.load(f)
 
 
 def save_config(config: Dict[str, Any]) -> None:
-    """Atomically write config.json to avoid partial reads by concurrent connections."""
-    tmp_path = CONFIG_PATH.with_suffix(".tmp")
+    """Atomically write config.local.json so per-PC customizations stay out of Git."""
+    tmp_path = LOCAL_CONFIG_PATH.with_suffix(".tmp")
     with tmp_path.open("w", encoding="utf-8") as f:
         json.dump(config, f, ensure_ascii=False, indent=2)
         f.write("\n")
-    os.replace(tmp_path, CONFIG_PATH)
+    os.replace(tmp_path, LOCAL_CONFIG_PATH)
+
+
+def normalize_profile_name(raw: Optional[str], strict: bool = False) -> str:
+    """Normalize device profile names and reject invalid characters when strict."""
+    if raw is None or not raw.strip():
+        return "default"
+    cleaned = raw.strip()
+    if not PROFILE_RE.match(cleaned):
+        if strict:
+            raise HTTPException(
+                status_code=422,
+                detail="Nombre de perfil invalido (usa 1-32 letras, numeros, '-' o '_')",
+            )
+        return "default"
+    return cleaned
+
+
+def list_profile_names(config: Dict[str, Any]) -> List[str]:
+    profiles = config.get("profiles", {})
+    extra = sorted(k for k in profiles.keys() if k != "default") if isinstance(profiles, dict) else []
+    return ["default", *extra]
+
+
+def get_pages_for_profile(config: Dict[str, Any], profile: str) -> List[Dict[str, Any]]:
+    if profile != "default":
+        profiles = config.get("profiles", {})
+        if isinstance(profiles, dict) and profile in profiles:
+            return profiles[profile].get("pages", [])
+    return config.get("pages", [])
+
+
+def resolve_config_for_profile(config: Dict[str, Any], profile: str) -> Dict[str, Any]:
+    return {
+        "server": config.get("server", {}),
+        "pages": get_pages_for_profile(config, profile),
+    }
 
 
 def get_local_ipv4_addresses() -> List[str]:
@@ -153,17 +194,26 @@ if EDITOR_CLIENT_DIR.is_dir():
     app.mount("/editor", StaticFiles(directory=str(EDITOR_CLIENT_DIR), html=True), name="editor")
 
 ClientSender = Callable[[Dict[str, Any]], Awaitable[None]]
-active_clients: Set[ClientSender] = set()
+active_clients: Dict[ClientSender, str] = {}
 
 
-async def broadcast_config(pages: List[Dict[str, Any]]) -> None:
-    """Push updated Stream Deck pages to every connected WebSocket client."""
-    payload = {"type": "config", "pages": pages}
-    for sender in list(active_clients):
+async def broadcast_config(config: Dict[str, Any], target_profile: str) -> None:
+    """Push updated Stream Deck pages to WebSocket clients matching target_profile."""
+    profiles = config.get("profiles", {})
+    custom_profiles = set(profiles.keys()) if isinstance(profiles, dict) else set()
+
+    for sender, client_profile in list(active_clients.items()):
+        should_notify = (
+            client_profile == target_profile
+            or (target_profile == "default" and client_profile not in custom_profiles)
+        )
+        if not should_notify:
+            continue
+        payload = {"type": "config", "pages": get_pages_for_profile(config, client_profile)}
         try:
             await sender(payload)
         except Exception:
-            active_clients.discard(sender)
+            active_clients.pop(sender, None)
 
 
 @app.get("/health")
@@ -172,18 +222,73 @@ async def health() -> Dict[str, str]:
 
 
 @app.get("/api/config")
-async def get_config() -> Dict[str, Any]:
-    return load_config()
+async def get_config(profile: Optional[str] = Query(default=None)) -> Dict[str, Any]:
+    config = load_config()
+    active_profile = normalize_profile_name(profile, strict=True)
+    return {
+        "profile": active_profile,
+        "profiles": list_profile_names(config),
+        "pages": get_pages_for_profile(config, active_profile),
+        "server": config.get("server", {}),
+    }
 
 
 @app.put("/api/config")
-async def update_config(payload: ConfigUpdatePayload) -> Dict[str, Any]:
+async def update_config(
+    payload: ConfigUpdatePayload,
+    profile: Optional[str] = Query(default=None),
+) -> Dict[str, Any]:
     config = load_config()
+    active_profile = normalize_profile_name(profile, strict=True)
     pages_data = [page.model_dump() for page in payload.pages]
-    config["pages"] = pages_data
+
+    if active_profile == "default":
+        config["pages"] = pages_data
+    else:
+        profiles = config.setdefault("profiles", {})
+        if not isinstance(profiles, dict):
+            profiles = {}
+            config["profiles"] = profiles
+        profiles[active_profile] = {"pages": pages_data}
+
     save_config(config)
-    await broadcast_config(pages_data)
-    return config
+    await broadcast_config(config, active_profile)
+    return {
+        "profile": active_profile,
+        "profiles": list_profile_names(config),
+        "pages": pages_data,
+        "server": config.get("server", {}),
+    }
+
+
+@app.delete("/api/config")
+async def delete_profile_config(profile: str = Query(...)) -> Dict[str, Any]:
+    config = load_config()
+    target = normalize_profile_name(profile, strict=True)
+    if target == "default":
+        raise HTTPException(status_code=422, detail="No se puede eliminar el perfil default")
+
+    profiles = config.get("profiles", {})
+    if not isinstance(profiles, dict) or target not in profiles:
+        raise HTTPException(status_code=404, detail=f"Perfil no encontrado: {target}")
+
+    del profiles[target]
+    save_config(config)
+
+    default_pages = get_pages_for_profile(config, "default")
+    for sender, client_profile in list(active_clients.items()):
+        if client_profile == target:
+            try:
+                await sender({"type": "config", "pages": default_pages})
+            except Exception:
+                active_clients.pop(sender, None)
+
+    return {
+        "profile": "default",
+        "profiles": list_profile_names(config),
+        "pages": default_pages,
+        "server": config.get("server", {}),
+    }
 
 
 @app.post("/api/pick-file")
@@ -218,6 +323,7 @@ async def pick_file(req: PickFileRequest) -> Dict[str, Optional[str]]:
 @app.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket) -> None:
     await websocket.accept()
+    profile = normalize_profile_name(websocket.query_params.get("profile"))
     config = load_config()
     server_cfg = config.get("server", {})
     interval = float(server_cfg.get("telemetry_interval_sec", 1.0))
@@ -228,8 +334,8 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
         async with send_lock:
             await websocket.send_json(payload)
 
-    active_clients.add(send_safe)
-    await send_safe({"type": "config", "pages": config.get("pages", [])})
+    active_clients[send_safe] = profile
+    await send_safe({"type": "config", "pages": get_pages_for_profile(config, profile)})
 
     async def send_telemetry_loop() -> None:
         while True:
@@ -264,7 +370,7 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
             if message.get("type") == "action":
                 raw_id = message.get("action_id", "")
                 action_id = raw_id if isinstance(raw_id, str) else ""
-                latest_cfg = load_config()
+                latest_cfg = resolve_config_for_profile(load_config(), profile)
                 ok, detail = execute_action(latest_cfg, action_id)
                 await send_safe(
                     {"type": "ack", "action_id": action_id, "ok": ok, "detail": detail}
@@ -272,7 +378,7 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
     except WebSocketDisconnect:
         pass
     finally:
-        active_clients.discard(send_safe)
+        active_clients.pop(send_safe, None)
         telemetry_task.cancel()
         try:
             await telemetry_task
