@@ -41,3 +41,8 @@ server\.venv\Scripts\python.exe server\main.py
 
 Comprobación rápida de salud:
 - Abrir `http://localhost:8765/health` → debe responder `{"status":"ok"}`.
+
+## Arranque automático en Windows 11
+
+- **EchoDeck Host en segundo plano:** ejecuta `powershell -ExecutionPolicy Bypass -File server\start-echodeck.ps1` (o usa el acceso directo `EchoDeckHost.lnk` en la carpeta `shell:startup` para iniciarlo automáticamente al entrar en Windows).
+- **LibreHardwareMonitor:** ábrelo y deja activadas en `Options` las opciones `Remote Web Server → Run` (puerto `8085`), `Run On Windows Startup`, `Start Minimized` y `Minimize On Close`.
