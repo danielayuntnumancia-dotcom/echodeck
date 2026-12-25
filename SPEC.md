@@ -100,6 +100,22 @@ Servicio ligero en segundo plano (Python con **FastAPI + WebSockets**, o **Node.
 }
 ```
 
+### Servidor → Cliente (Ajustes opcionales de cliente por perfil)
+```json
+{
+  "type": "client_settings",
+  "data": {
+    "ics_url": "https://calendar.google.com/calendar/ical/.../basic.ics",
+    "ics_urls": [
+      "Personal | https://calendar.google.com/calendar/ical/.../basic.ics",
+      "Trabajo | https://calendar.google.com/calendar/ical/.../basic.ics"
+    ],
+    "weather_lat": 40.07,
+    "weather_lon": -3.85
+  }
+}
+```
+
 ---
 
 ## 5. Estructura de Carpetas Sugerida

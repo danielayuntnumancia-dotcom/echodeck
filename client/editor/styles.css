@@ -316,6 +316,9 @@ body {
 }
 
 .field input[type="text"],
+.field input[type="url"],
+.field input[type="number"],
+.field textarea,
 .field select {
   height: 36px;
   padding: 0 10px;
@@ -324,6 +327,30 @@ body {
   background: var(--bg-page);
   color: var(--text-primary);
   font-size: 14px;
+}
+
+.field textarea {
+  height: auto;
+  min-height: 68px;
+  padding: 8px 10px;
+  font-family: inherit;
+  resize: vertical;
+}
+
+.section-divider {
+  border: none;
+  border-top: 1px solid var(--border-subtle);
+  margin: 4px 0;
+}
+
+.device-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.device-settings h3 {
+  font-size: 15px;
 }
 
 .pill-group {

@@ -212,3 +212,90 @@ def test_device_profiles_isolated_in_api_and_ws(monkeypatch, tmp_path):
     res_del = client.delete("/api/config?profile=tablet")
     assert res_del.status_code == 200
     assert res_del.json()["profiles"] == ["default"]
+
+
+def test_client_settings_saved_locally_and_pushed_over_ws(monkeypatch, tmp_path):
+    cfg_file = tmp_path / "config.json"
+    local_cfg_file = tmp_path / "config.local.json"
+    cfg_file.write_text(
+        json.dumps({"server": {"telemetry_interval_sec": 1.0}, "pages": []}),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(main, "CONFIG_PATH", cfg_file)
+    monkeypatch.setattr(main, "LOCAL_CONFIG_PATH", local_cfg_file)
+
+    async def fake_fetch_telemetry(_url: str):
+        return {"cpu_load": 5.0}
+
+    monkeypatch.setattr(main, "fetch_telemetry", fake_fetch_telemetry)
+    client = TestClient(main.app)
+
+    payload = {
+        "pages": [
+            {
+                "id": "main",
+                "title": "Principal",
+                "buttons": [],
+            }
+        ],
+        "client": {
+            "ics_url": "https://calendar.google.com/calendar/ical/secret/basic.ics",
+            "weather_lat": 40.42,
+            "weather_lon": -3.70,
+        },
+    }
+
+    with client.websocket_connect("/ws") as ws:
+        first = ws.receive_json()
+        assert first["type"] == "config"
+
+        res_put = client.put("/api/config", json=payload)
+        assert res_put.status_code == 200
+        assert res_put.json()["client"]["ics_url"].endswith("basic.ics")
+
+        frames = []
+        for _ in range(4):
+            msg = ws.receive_json()
+            frames.append(msg)
+            if any(f.get("type") == "client_settings" for f in frames):
+                break
+        cs = next((f for f in frames if f.get("type") == "client_settings"), None)
+        assert cs is not None
+        assert cs["data"]["ics_url"].endswith("basic.ics")
+        assert cs["data"]["weather_lat"] == 40.42
+
+    # Base config.json never gets the private .ics URL
+    assert "basic.ics" not in cfg_file.read_text(encoding="utf-8")
+    assert "basic.ics" in local_cfg_file.read_text(encoding="utf-8")
+
+
+def test_multiple_ics_urls_validation_and_broadcast(monkeypatch, tmp_path):
+    cfg_file = tmp_path / "config.json"
+    local_cfg_file = tmp_path / "config.local.json"
+    cfg_file.write_text(json.dumps({"server": {}, "pages": []}), encoding="utf-8")
+    monkeypatch.setattr(main, "CONFIG_PATH", cfg_file)
+    monkeypatch.setattr(main, "LOCAL_CONFIG_PATH", local_cfg_file)
+
+    client = TestClient(main.app)
+
+    bad_payload = {
+        "pages": [{"id": "main", "title": "Principal", "buttons": []}],
+        "client": {"ics_urls": ["Trabajo | ftp://invalid.example/cal.ics"]},
+    }
+    assert client.put("/api/config", json=bad_payload).status_code == 422
+
+    ok_payload = {
+        "pages": [{"id": "main", "title": "Principal", "buttons": []}],
+        "client": {
+            "ics_urls": [
+                "Personal | https://calendar.google.com/a.ics",
+                "https://calendar.google.com/b.ics",
+            ]
+        },
+    }
+    res = client.put("/api/config", json=ok_payload)
+    assert res.status_code == 200
+    assert res.json()["client"]["ics_urls"] == [
+        "Personal | https://calendar.google.com/a.ics",
+        "https://calendar.google.com/b.ics",
+    ]

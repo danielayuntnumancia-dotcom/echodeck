@@ -79,6 +79,7 @@ class PageSpec(BaseModel):
 
 class ConfigUpdatePayload(BaseModel):
     pages: List[PageSpec] = Field(min_length=1)
+    client: Optional["ClientSettingsSpec"] = None
 
     @model_validator(mode="after")
     def ensure_unique_ids(self) -> "ConfigUpdatePayload":
@@ -93,6 +94,44 @@ class ConfigUpdatePayload(BaseModel):
                     raise ValueError(f"ID de boton duplicado: {btn.id}")
                 button_ids.add(btn.id)
         return self
+
+
+def _validate_ics_entry(entry: str) -> str:
+    cleaned = entry.strip()
+    if not cleaned:
+        return ""
+    if "|" in cleaned:
+        label, url = cleaned.split("|", 1)
+        url_clean = url.strip()
+        if not re.match(r"^https?://.+", url_clean):
+            raise ValueError("Cada URL .ics debe empezar por http:// o https://")
+        label_clean = label.strip()
+        return f"{label_clean} | {url_clean}" if label_clean else url_clean
+    if not re.match(r"^https?://.+", cleaned):
+        raise ValueError("Cada URL .ics debe empezar por http:// o https://")
+    return cleaned
+
+
+class ClientSettingsSpec(BaseModel):
+    ics_url: str = ""
+    ics_urls: List[str] = Field(default_factory=list)
+    weather_lat: Optional[float] = None
+    weather_lon: Optional[float] = None
+
+    @field_validator("ics_url")
+    @classmethod
+    def validate_ics_url(cls, v: str) -> str:
+        return _validate_ics_entry(v)
+
+    @field_validator("ics_urls")
+    @classmethod
+    def validate_ics_urls(cls, items: List[str]) -> List[str]:
+        result: List[str] = []
+        for item in items:
+            normalized = _validate_ics_entry(item)
+            if normalized:
+                result.append(normalized)
+        return result
 
 
 class PickFileRequest(BaseModel):
@@ -151,6 +190,16 @@ def resolve_config_for_profile(config: Dict[str, Any], profile: str) -> Dict[str
     }
 
 
+def get_client_settings_for_profile(config: Dict[str, Any], profile: str) -> Dict[str, Any]:
+    if profile != "default":
+        profiles = config.get("profiles", {})
+        if isinstance(profiles, dict) and profile in profiles:
+            client_cfg = profiles[profile].get("client", {})
+            return client_cfg if isinstance(client_cfg, dict) else {}
+    client_cfg = config.get("client", {})
+    return client_cfg if isinstance(client_cfg, dict) else {}
+
+
 def get_local_ipv4_addresses() -> List[str]:
     """Return non-loopback local IPv4 addresses with the default-route IP first."""
     candidates: List[str] = []
@@ -198,7 +247,7 @@ active_clients: Dict[ClientSender, str] = {}
 
 
 async def broadcast_config(config: Dict[str, Any], target_profile: str) -> None:
-    """Push updated Stream Deck pages to WebSocket clients matching target_profile."""
+    """Push updated Stream Deck pages and client settings to matching WebSocket clients."""
     profiles = config.get("profiles", {})
     custom_profiles = set(profiles.keys()) if isinstance(profiles, dict) else set()
 
@@ -210,8 +259,11 @@ async def broadcast_config(config: Dict[str, Any], target_profile: str) -> None:
         if not should_notify:
             continue
         payload = {"type": "config", "pages": get_pages_for_profile(config, client_profile)}
+        client_data = get_client_settings_for_profile(config, client_profile)
         try:
             await sender(payload)
+            if client_data:
+                await sender({"type": "client_settings", "data": client_data})
         except Exception:
             active_clients.pop(sender, None)
 
@@ -229,6 +281,7 @@ async def get_config(profile: Optional[str] = Query(default=None)) -> Dict[str, 
         "profile": active_profile,
         "profiles": list_profile_names(config),
         "pages": get_pages_for_profile(config, active_profile),
+        "client": get_client_settings_for_profile(config, active_profile),
         "server": config.get("server", {}),
     }
 
@@ -244,12 +297,20 @@ async def update_config(
 
     if active_profile == "default":
         config["pages"] = pages_data
+        if payload.client is not None:
+            config["client"] = payload.client.model_dump(exclude_none=True)
     else:
         profiles = config.setdefault("profiles", {})
         if not isinstance(profiles, dict):
             profiles = {}
             config["profiles"] = profiles
-        profiles[active_profile] = {"pages": pages_data}
+        existing_entry = profiles.get(active_profile, {})
+        next_entry: Dict[str, Any] = {"pages": pages_data}
+        if payload.client is not None:
+            next_entry["client"] = payload.client.model_dump(exclude_none=True)
+        elif isinstance(existing_entry, dict) and "client" in existing_entry:
+            next_entry["client"] = existing_entry["client"]
+        profiles[active_profile] = next_entry
 
     save_config(config)
     await broadcast_config(config, active_profile)
@@ -257,6 +318,7 @@ async def update_config(
         "profile": active_profile,
         "profiles": list_profile_names(config),
         "pages": pages_data,
+        "client": get_client_settings_for_profile(config, active_profile),
         "server": config.get("server", {}),
     }
 
@@ -336,6 +398,9 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
 
     active_clients[send_safe] = profile
     await send_safe({"type": "config", "pages": get_pages_for_profile(config, profile)})
+    client_data = get_client_settings_for_profile(config, profile)
+    if client_data:
+        await send_safe({"type": "client_settings", "data": client_data})
 
     async def send_telemetry_loop() -> None:
         while True:

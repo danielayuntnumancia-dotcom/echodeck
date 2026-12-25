@@ -50,6 +50,7 @@ const SWATCH_COLORS = [
 ];
 
 let pages = [];
+let clientSettings = { ics_urls: [], weather_lat: "", weather_lon: "" };
 let profileNames = ["default"];
 let currentProfile = "default";
 let activePageIdx = 0;
@@ -241,11 +242,24 @@ function renderProfileSelect() {
   document.getElementById("btn-del-profile").disabled = currentProfile === "default";
 }
 
+function renderDeviceSettings() {
+  document.getElementById("c-ics-urls").value = (clientSettings.ics_urls || []).join("\n");
+  document.getElementById("c-lat").value =
+    clientSettings.weather_lat !== undefined && clientSettings.weather_lat !== null
+      ? String(clientSettings.weather_lat)
+      : "";
+  document.getElementById("c-lon").value =
+    clientSettings.weather_lon !== undefined && clientSettings.weather_lon !== null
+      ? String(clientSettings.weather_lon)
+      : "";
+}
+
 function renderAll() {
   renderProfileSelect();
   renderPagesBar();
   renderGridPreview();
   renderInspector();
+  renderDeviceSettings();
 }
 
 function initStaticPickers() {
@@ -297,6 +311,17 @@ async function loadFromServer(targetProfile = currentProfile) {
   const data = await res.json();
   currentProfile = data.profile || targetProfile || "default";
   profileNames = Array.isArray(data.profiles) && data.profiles.length ? data.profiles : ["default"];
+  const rawClient = data.client || {};
+  const loadedUrls = Array.isArray(rawClient.ics_urls) && rawClient.ics_urls.length
+    ? rawClient.ics_urls
+    : rawClient.ics_url
+      ? [rawClient.ics_url]
+      : [];
+  clientSettings = {
+    ics_urls: loadedUrls,
+    weather_lat: rawClient.weather_lat ?? "",
+    weather_lon: rawClient.weather_lon ?? "",
+  };
   pages = (data.pages || []).map((p) => ({
     id: p.id,
     title: p.title,
@@ -316,10 +341,22 @@ async function loadFromServer(targetProfile = currentProfile) {
 
 async function saveToServer() {
   setStatus("Guardando...");
+  const icsList = (clientSettings.ics_urls || []).map((s) => s.trim()).filter(Boolean);
+  const clientPayload = {
+    ics_url: icsList[0] || "",
+    ics_urls: icsList,
+  };
+  if (clientSettings.weather_lat !== "" && Number.isFinite(Number(clientSettings.weather_lat))) {
+    clientPayload.weather_lat = Number(clientSettings.weather_lat);
+  }
+  if (clientSettings.weather_lon !== "" && Number.isFinite(Number(clientSettings.weather_lon))) {
+    clientPayload.weather_lon = Number(clientSettings.weather_lon);
+  }
+
   const res = await fetch(`/api/config?profile=${encodeURIComponent(currentProfile)}`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ pages }),
+    body: JSON.stringify({ pages, client: clientPayload }),
   });
 
   if (!res.ok) {
@@ -574,6 +611,21 @@ document.getElementById("btn-del-button").onclick = () => {
   markDirty();
   renderAll();
 };
+
+document.getElementById("c-ics-urls").addEventListener("input", (ev) => {
+  clientSettings.ics_urls = ev.target.value.split(/\r?\n/);
+  markDirty();
+});
+
+document.getElementById("c-lat").addEventListener("input", (ev) => {
+  clientSettings.weather_lat = ev.target.value;
+  markDirty();
+});
+
+document.getElementById("c-lon").addEventListener("input", (ev) => {
+  clientSettings.weather_lon = ev.target.value;
+  markDirty();
+});
 
 initStaticPickers();
 loadFromServer();

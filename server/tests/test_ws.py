@@ -24,7 +24,15 @@ def test_health_and_preview_routes():
     assert "Editor de Stream Deck" in editor.text
 
 
-def test_websocket_config_telemetry_action_and_invalid_json(monkeypatch):
+def test_websocket_config_telemetry_action_and_invalid_json(monkeypatch, tmp_path):
+    cfg_file = tmp_path / "config.json"
+    cfg_file.write_text(
+        '{"server": {"telemetry_interval_sec": 1.0}, "pages": [{"id": "main", "title": "Principal", "buttons": [{"id": "open_obs", "label": "OBS", "action": {"type": "command", "value": "obs"}}]}]}',
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(main, "CONFIG_PATH", cfg_file)
+    monkeypatch.setattr(main, "LOCAL_CONFIG_PATH", tmp_path / "config.local.json")
+
     async def fake_fetch_telemetry(_url: str):
         return {
             "cpu_load": 12.5,

@@ -232,6 +232,16 @@ main {
   color: var(--text-primary);
 }
 
+.cal-tag {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: rgba(56, 189, 248, 0.16);
+  color: var(--accent-sky);
+  font-size: 11px;
+  font-weight: 600;
+}
+
 .cal-empty {
   color: var(--text-muted);
 }
@@ -426,7 +436,8 @@ main {
   color: var(--text-muted);
 }
 
-.field input {
+.field input,
+.field textarea {
   height: 32px;
   padding: 0 8px;
   border: 1px solid var(--border-control);
@@ -435,6 +446,13 @@ main {
   color: var(--text-primary);
   font-size: 13px;
   user-select: text;
+}
+
+.field textarea {
+  height: 52px;
+  padding: 6px 8px;
+  font-family: inherit;
+  resize: none;
 }
 
 .field-check {

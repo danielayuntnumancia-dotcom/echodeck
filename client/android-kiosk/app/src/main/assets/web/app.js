@@ -17,11 +17,24 @@ function getDefaultSettings() {
     deviceProfile: "default",
     weatherLat: 40.07,
     weatherLon: -3.85,
-    icsUrl: "",
+    icsUrls: [],
     nightStart: "23:00",
     nightEnd: "07:00",
     autoNight: false,
   };
+}
+
+function normalizeIcsUrls(rawList, legacyUrl) {
+  if (Array.isArray(rawList)) {
+    return rawList.map((s) => (typeof s === "string" ? s.trim() : "")).filter(Boolean);
+  }
+  if (typeof rawList === "string" && rawList.trim()) {
+    return rawList.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+  }
+  if (typeof legacyUrl === "string" && legacyUrl.trim()) {
+    return [legacyUrl.trim()];
+  }
+  return [];
 }
 
 function normalizeProfile(raw) {
@@ -40,7 +53,7 @@ function loadSettings() {
       deviceProfile: normalizeProfile(parsed.deviceProfile),
       weatherLat: Number.isFinite(Number(parsed.weatherLat)) ? Number(parsed.weatherLat) : defaults.weatherLat,
       weatherLon: Number.isFinite(Number(parsed.weatherLon)) ? Number(parsed.weatherLon) : defaults.weatherLon,
-      icsUrl: typeof parsed.icsUrl === "string" ? parsed.icsUrl.trim() : defaults.icsUrl,
+      icsUrls: normalizeIcsUrls(parsed.icsUrls, parsed.icsUrl),
       nightStart: typeof parsed.nightStart === "string" && parsed.nightStart ? parsed.nightStart : defaults.nightStart,
       nightEnd: typeof parsed.nightEnd === "string" && parsed.nightEnd ? parsed.nightEnd : defaults.nightEnd,
       autoNight: typeof parsed.autoNight === "boolean" ? parsed.autoNight : defaults.autoNight,
@@ -214,33 +227,112 @@ function parseIcsDate(rawValue, isAllDayHint) {
   return { date, allDay: Boolean(isAllDayHint) };
 }
 
+const ICS_DAY_INDEX = { SU: 0, MO: 1, TU: 2, WE: 3, TH: 4, FR: 5, SA: 6 };
+
+function parseRRule(rawRule) {
+  const rule = {};
+  (rawRule || "").split(";").forEach((part) => {
+    const [k, v] = part.split("=");
+    if (k && v) rule[k.trim().toUpperCase()] = v.trim();
+  });
+  return rule;
+}
+
+function expandRecurringEvent(ev, now, horizonEnd) {
+  const durationMs = ev.end
+    ? Math.max(0, ev.end.getTime() - ev.start.getTime())
+    : ev.allDay
+      ? 24 * 60 * 60 * 1000
+      : 60 * 60 * 1000;
+
+  if (!ev.rrule) {
+    const end = new Date(ev.start.getTime() + durationMs);
+    return end >= now ? [{ summary: ev.summary, start: ev.start, allDay: ev.allDay }] : [];
+  }
+
+  const rule = parseRRule(ev.rrule);
+  const freq = (rule.FREQ || "").toUpperCase();
+  if (!["DAILY", "WEEKLY", "MONTHLY", "YEARLY"].includes(freq)) {
+    const end = new Date(ev.start.getTime() + durationMs);
+    return end >= now ? [{ summary: ev.summary, start: ev.start, allDay: ev.allDay }] : [];
+  }
+
+  const interval = Math.max(1, parseInt(rule.INTERVAL || "1", 10) || 1);
+  const maxCount = rule.COUNT ? parseInt(rule.COUNT, 10) : Infinity;
+  const untilParsed = rule.UNTIL ? parseIcsDate(rule.UNTIL, ev.allDay) : null;
+  const untilDate = untilParsed ? untilParsed.date : horizonEnd;
+  const limitDate = untilDate < horizonEnd ? untilDate : horizonEnd;
+  const exSet = new Set((ev.exdates || []).map((d) => d.getTime()));
+
+  const out = [];
+  let produced = 0;
+  let steps = 0;
+
+  if (freq === "WEEKLY" && rule.BYDAY) {
+    const byDays = rule.BYDAY.split(",")
+      .map((token) => ICS_DAY_INDEX[token.slice(-2).toUpperCase()])
+      .filter((d) => d !== undefined);
+    const startSunday = new Date(ev.start);
+    startSunday.setDate(startSunday.getDate() - startSunday.getDay());
+    let weekStart = new Date(startSunday);
+
+    while (weekStart <= limitDate && produced < maxCount && steps < 500) {
+      steps += 1;
+      for (const dayIdx of byDays) {
+        const occ = new Date(weekStart);
+        occ.setDate(weekStart.getDate() + dayIdx);
+        occ.setHours(ev.start.getHours(), ev.start.getMinutes(), ev.start.getSeconds(), 0);
+        if (occ < ev.start || occ > limitDate || produced >= maxCount) continue;
+        produced += 1;
+        if (!exSet.has(occ.getTime())) {
+          const occEnd = new Date(occ.getTime() + durationMs);
+          if (occEnd >= now) {
+            out.push({ summary: ev.summary, start: occ, allDay: ev.allDay });
+          }
+        }
+      }
+      weekStart.setDate(weekStart.getDate() + 7 * interval);
+    }
+    return out;
+  }
+
+  let cursor = new Date(ev.start);
+  while (cursor <= limitDate && produced < maxCount && steps < 500) {
+    steps += 1;
+    produced += 1;
+    if (!exSet.has(cursor.getTime())) {
+      const occEnd = new Date(cursor.getTime() + durationMs);
+      if (occEnd >= now) {
+        out.push({ summary: ev.summary, start: new Date(cursor), allDay: ev.allDay });
+      }
+    }
+    const next = new Date(cursor);
+    if (freq === "DAILY") next.setDate(next.getDate() + interval);
+    else if (freq === "WEEKLY") next.setDate(next.getDate() + 7 * interval);
+    else if (freq === "MONTHLY") next.setMonth(next.getMonth() + interval);
+    else if (freq === "YEARLY") next.setFullYear(next.getFullYear() + interval);
+    cursor = next;
+  }
+  return out;
+}
+
 function parseIcsEvents(icsText, now = new Date()) {
   if (typeof icsText !== "string" || !icsText.trim()) return [];
   const unfolded = icsText.replace(/\r\n/g, "\n").replace(/\n[ \t]/g, "");
   const lines = unfolded.split("\n");
+  const horizonEnd = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
 
   const events = [];
   let current = null;
 
   for (const line of lines) {
     if (line === "BEGIN:VEVENT") {
-      current = {};
+      current = { exdates: [] };
       continue;
     }
     if (line === "END:VEVENT") {
       if (current && current.start) {
-        const end =
-          current.end ||
-          new Date(
-            current.start.getTime() + (current.allDay ? 24 * 60 * 60 * 1000 : 60 * 60 * 1000)
-          );
-        if (end >= now) {
-          events.push({
-            summary: current.summary || "(Sin título)",
-            start: current.start,
-            allDay: current.allDay,
-          });
-        }
+        events.push(...expandRecurringEvent(current, now, horizonEnd));
       }
       current = null;
       continue;
@@ -267,6 +359,13 @@ function parseIcsEvents(icsText, now = new Date()) {
       if (parsed) {
         current.end = parsed.date;
       }
+    } else if (propName === "RRULE") {
+      current.rrule = val.trim();
+    } else if (propName === "EXDATE") {
+      val.split(",").forEach((item) => {
+        const parsed = parseIcsDate(item, isDateParam);
+        if (parsed) current.exdates.push(parsed.date);
+      });
     }
   }
 
@@ -323,15 +422,39 @@ function renderCalendarEvents(events) {
     const time = document.createElement("span");
     time.className = "cal-time";
     time.textContent = formatEventWhen(ev, now);
+    item.appendChild(time);
+
+    if (ev.calendarLabel) {
+      const tag = document.createElement("span");
+      tag.className = "cal-tag";
+      tag.textContent = ev.calendarLabel;
+      item.appendChild(tag);
+    }
 
     const title = document.createElement("span");
     title.className = "cal-title";
     title.textContent = ev.summary;
 
-    item.appendChild(time);
     item.appendChild(title);
     list.appendChild(item);
   });
+}
+
+function parseCalendarEntries(rawList) {
+  return (rawList || [])
+    .map((entry) => {
+      const trimmed = typeof entry === "string" ? entry.trim() : "";
+      if (!trimmed) return null;
+      const pipeIdx = trimmed.indexOf("|");
+      if (pipeIdx !== -1) {
+        return {
+          label: trimmed.slice(0, pipeIdx).trim(),
+          url: trimmed.slice(pipeIdx + 1).trim(),
+        };
+      }
+      return { label: "", url: trimmed };
+    })
+    .filter((item) => item && item.url);
 }
 
 let bridgeSeq = 0;
@@ -361,31 +484,57 @@ function fetchTextViaBridge(url) {
   });
 }
 
+async function fetchCalendarText(url) {
+  if (window.AndroidBridge && typeof window.AndroidBridge.fetchTextAsync === "function") {
+    return fetchTextViaBridge(url);
+  }
+  if (window.AndroidBridge && typeof window.AndroidBridge.fetchText === "function") {
+    return Promise.resolve(window.AndroidBridge.fetchText(url));
+  }
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.text();
+}
+
 async function updateCalendar() {
-  if (!settings.icsUrl) {
+  const entries = parseCalendarEntries(settings.icsUrls);
+  if (!entries.length) {
     renderCalendarMessage("Configura tu URL .ics en Ajustes");
     return;
   }
-  if (!/^https?:\/\/.+/.test(settings.icsUrl)) {
+  const validEntries = entries.filter((e) => /^https?:\/\/.+/.test(e.url));
+  if (!validEntries.length) {
     renderCalendarMessage("URL .ics inválida en Ajustes");
     return;
   }
 
-  try {
-    let text = "";
-    if (window.AndroidBridge && typeof window.AndroidBridge.fetchTextAsync === "function") {
-      text = await fetchTextViaBridge(settings.icsUrl);
-    } else if (window.AndroidBridge && typeof window.AndroidBridge.fetchText === "function") {
-      text = await Promise.resolve(window.AndroidBridge.fetchText(settings.icsUrl));
-    } else {
-      const res = await fetch(settings.icsUrl);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      text = await res.text();
+  const now = new Date();
+  const settled = await Promise.allSettled(
+    validEntries.map(async (entry) => {
+      const text = await fetchCalendarText(entry.url);
+      return parseIcsEvents(text, now).map((ev) => ({
+        ...ev,
+        calendarLabel: entry.label,
+      }));
+    })
+  );
+
+  const merged = [];
+  let anySuccess = false;
+  settled.forEach((res) => {
+    if (res.status === "fulfilled") {
+      anySuccess = true;
+      merged.push(...res.value);
     }
-    renderCalendarEvents(parseIcsEvents(text));
-  } catch {
+  });
+
+  if (!anySuccess) {
     renderCalendarMessage("No se pudo cargar el calendario (red o CORS)");
+    return;
   }
+
+  merged.sort((a, b) => a.start.getTime() - b.start.getTime());
+  renderCalendarEvents(merged.slice(0, 5));
 }
 
 function showAckToast(ok, detail) {
@@ -512,6 +661,45 @@ function buildWsUrlWithProfile(baseUrl, profile) {
   return `${baseUrl}${sep}profile=${encodeURIComponent(profile)}`;
 }
 
+function applyRemoteClientSettings(data) {
+  if (!data || typeof data !== "object") return;
+  let icsChanged = false;
+  let weatherChanged = false;
+  const next = { ...settings };
+
+  if (Array.isArray(data.ics_urls) || typeof data.ics_url === "string") {
+    const incoming = normalizeIcsUrls(
+      Array.isArray(data.ics_urls) && data.ics_urls.length ? data.ics_urls : undefined,
+      data.ics_url
+    );
+    if (JSON.stringify(incoming) !== JSON.stringify(next.icsUrls)) {
+      next.icsUrls = incoming;
+      icsChanged = true;
+    }
+  }
+  if (data.weather_lat !== undefined && data.weather_lat !== null && Number.isFinite(Number(data.weather_lat))) {
+    const lat = Number(data.weather_lat);
+    if (lat !== next.weatherLat) {
+      next.weatherLat = lat;
+      weatherChanged = true;
+    }
+  }
+  if (data.weather_lon !== undefined && data.weather_lon !== null && Number.isFinite(Number(data.weather_lon))) {
+    const lon = Number(data.weather_lon);
+    if (lon !== next.weatherLon) {
+      next.weatherLon = lon;
+      weatherChanged = true;
+    }
+  }
+
+  if (icsChanged || weatherChanged) {
+    settings = next;
+    saveSettings(settings);
+    if (icsChanged) updateCalendar();
+    if (weatherChanged) updateWeather();
+  }
+}
+
 function connectWS() {
   clearTimeout(reconnectTimer);
   if (!/^wss?:\/\/.+/.test(settings.wsUrl)) {
@@ -536,6 +724,7 @@ function connectWS() {
     if (ws !== socket) return;
     const msg = JSON.parse(ev.data);
     if (msg.type === "config") renderDeck(msg.pages);
+    if (msg.type === "client_settings") applyRemoteClientSettings(msg.data);
     if (msg.type === "telemetry") updateTelemetry(msg.data);
     if (msg.type === "ack") handleAck(msg);
   };
@@ -554,7 +743,7 @@ function openSettingsModal() {
   document.getElementById("cfg-profile").value = settings.deviceProfile || "default";
   document.getElementById("cfg-lat").value = String(settings.weatherLat);
   document.getElementById("cfg-lon").value = String(settings.weatherLon);
-  document.getElementById("cfg-ics-url").value = settings.icsUrl;
+  document.getElementById("cfg-ics-urls").value = (settings.icsUrls || []).join("\n");
   document.getElementById("cfg-night-start").value = settings.nightStart;
   document.getElementById("cfg-night-end").value = settings.nightEnd;
   document.getElementById("cfg-auto-night").checked = Boolean(settings.autoNight);
@@ -586,7 +775,7 @@ document.getElementById("settings-form").addEventListener("submit", (ev) => {
   const rawProfile = document.getElementById("cfg-profile").value.trim() || "default";
   const weatherLat = Number(document.getElementById("cfg-lat").value);
   const weatherLon = Number(document.getElementById("cfg-lon").value);
-  const icsUrl = document.getElementById("cfg-ics-url").value.trim();
+  const icsUrls = normalizeIcsUrls(document.getElementById("cfg-ics-urls").value);
   const nightStart = document.getElementById("cfg-night-start").value || "23:00";
   const nightEnd = document.getElementById("cfg-night-end").value || "07:00";
   const autoNight = document.getElementById("cfg-auto-night").checked;
@@ -608,11 +797,18 @@ document.getElementById("settings-form").addEventListener("submit", (ev) => {
     return;
   }
 
+  const invalidIcs = parseCalendarEntries(icsUrls).find((e) => !/^https?:\/\/.+/.test(e.url));
+  if (invalidIcs) {
+    errEl.textContent = "Cada URL .ics debe empezar por http:// o https://";
+    errEl.hidden = false;
+    return;
+  }
+
   const wsChanged = wsUrl !== settings.wsUrl || rawProfile !== settings.deviceProfile;
   const weatherChanged = weatherLat !== settings.weatherLat || weatherLon !== settings.weatherLon;
-  const icsChanged = icsUrl !== settings.icsUrl;
+  const icsChanged = JSON.stringify(icsUrls) !== JSON.stringify(settings.icsUrls);
 
-  settings = { wsUrl, deviceProfile: rawProfile, weatherLat, weatherLon, icsUrl, nightStart, nightEnd, autoNight };
+  settings = { wsUrl, deviceProfile: rawProfile, weatherLat, weatherLon, icsUrls, nightStart, nightEnd, autoNight };
   saveSettings(settings);
   closeSettingsModal();
 
