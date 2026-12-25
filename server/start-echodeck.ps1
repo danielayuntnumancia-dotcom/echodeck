@@ -12,7 +12,7 @@ if ($existing) {
 }
 
 Start-Process -FilePath $pythonExe `
-    -ArgumentList "main.py" `
+    -ArgumentList "-u", "main.py" `
     -WorkingDirectory $serverDir `
     -WindowStyle Hidden `
     -RedirectStandardOutput $logOut `
