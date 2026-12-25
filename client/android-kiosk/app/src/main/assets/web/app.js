@@ -19,6 +19,7 @@ function getDefaultSettings() {
     icsUrl: "",
     nightStart: "23:00",
     nightEnd: "07:00",
+    autoNight: false,
   };
 }
 
@@ -35,6 +36,7 @@ function loadSettings() {
       icsUrl: typeof parsed.icsUrl === "string" ? parsed.icsUrl.trim() : defaults.icsUrl,
       nightStart: typeof parsed.nightStart === "string" && parsed.nightStart ? parsed.nightStart : defaults.nightStart,
       nightEnd: typeof parsed.nightEnd === "string" && parsed.nightEnd ? parsed.nightEnd : defaults.nightEnd,
+      autoNight: typeof parsed.autoNight === "boolean" ? parsed.autoNight : defaults.autoNight,
     };
   } catch {
     return defaults;
@@ -518,6 +520,7 @@ function openSettingsModal() {
   document.getElementById("cfg-ics-url").value = settings.icsUrl;
   document.getElementById("cfg-night-start").value = settings.nightStart;
   document.getElementById("cfg-night-end").value = settings.nightEnd;
+  document.getElementById("cfg-auto-night").checked = Boolean(settings.autoNight);
   const errEl = document.getElementById("settings-error");
   errEl.hidden = true;
   errEl.textContent = "";
@@ -548,6 +551,7 @@ document.getElementById("settings-form").addEventListener("submit", (ev) => {
   const icsUrl = document.getElementById("cfg-ics-url").value.trim();
   const nightStart = document.getElementById("cfg-night-start").value || "23:00";
   const nightEnd = document.getElementById("cfg-night-end").value || "07:00";
+  const autoNight = document.getElementById("cfg-auto-night").checked;
 
   const errEl = document.getElementById("settings-error");
   if (!/^wss?:\/\/.+/.test(wsUrl)) {
@@ -565,7 +569,7 @@ document.getElementById("settings-form").addEventListener("submit", (ev) => {
   const weatherChanged = weatherLat !== settings.weatherLat || weatherLon !== settings.weatherLon;
   const icsChanged = icsUrl !== settings.icsUrl;
 
-  settings = { wsUrl, weatherLat, weatherLon, icsUrl, nightStart, nightEnd };
+  settings = { wsUrl, weatherLat, weatherLon, icsUrl, nightStart, nightEnd, autoNight };
   saveSettings(settings);
   closeSettingsModal();
 
@@ -595,8 +599,8 @@ function isWithinNightSchedule(now, startStr, endStr) {
 
 function evaluateNightMode(now = new Date()) {
   const nowMs = now.getTime();
-  const scheduled = isWithinNightSchedule(now, settings.nightStart, settings.nightEnd);
-  const idle = !isWsConnected && nowMs - lastActivityMs >= IDLE_TIMEOUT_MS;
+  const scheduled = settings.autoNight && isWithinNightSchedule(now, settings.nightStart, settings.nightEnd);
+  const idle = settings.autoNight && !isWsConnected && nowMs - lastActivityMs >= IDLE_TIMEOUT_MS;
   const shouldDim = manualNight || (nowMs >= wakeUntilMs && (scheduled || idle));
 
   document.body.classList.toggle("night-mode", shouldDim);

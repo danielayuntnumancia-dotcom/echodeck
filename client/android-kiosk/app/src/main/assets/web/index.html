@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=960, height=480, initial-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>EchoDeck</title>
   <link rel="icon" href="data:," />
   <link rel="stylesheet" href="styles.css" />
@@ -91,6 +91,10 @@
           <label class="field" for="cfg-night-end">
             <span>Fin Modo Noche</span>
             <input id="cfg-night-end" name="nightEnd" type="time" />
+          </label>
+          <label class="field-check field-wide" for="cfg-auto-night">
+            <input id="cfg-auto-night" name="autoNight" type="checkbox" />
+            <span>Activar Modo Noche automático (horario / inactividad)</span>
           </label>
         </div>
         <div class="modal-actions">
