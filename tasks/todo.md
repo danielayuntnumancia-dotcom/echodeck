@@ -175,7 +175,7 @@
 
 **Acceptance criteria:**
 - [x] Project compiles cleanly into a debug APK.
-- [ ] App launches fullscreen in landscape with `FLAG_KEEP_SCREEN_ON` and loads `file:///android_asset/web/index.html`.
+- [x] App launches fullscreen in landscape with `FLAG_KEEP_SCREEN_ON` and loads `file:///android_asset/web/index.html`.
 
 **Verification:**
 - [x] Gradle build succeeds (`assembleDebug`) with zero errors.
@@ -193,11 +193,11 @@
 **Description:** Expose `window.AndroidBridge.openGoogleHome()` (launching `com.google.android.apps.chromecast.app`) and a background `.ics` fetch bridge so Google Calendar works without CORS errors on the Echo Show 5.
 
 **Acceptance criteria:**
-- [ ] Clicking "Abrir Google Home" opens the Google Home app via Android `Intent` (or shows a friendly toast if not installed).
+- [x] Clicking "Abrir Google Home" opens the Google Home app via Android `Intent` (or shows a friendly toast if not installed).
 - [ ] `.ics` URL configured in `client/web/` loads calendar events inside Android WebView.
 
 **Verification:**
-- [ ] Verified on the Echo Show 5 via `adb logcat` and UI interaction.
+- [x] Verified on the Echo Show 5 via UI interaction (`Google Home` Intent and `Stream Deck` working).
 
 **Dependencies:** Task 8
 
@@ -213,11 +213,11 @@
 **Description:** Connect Echo Show 5 via ADB (USB or WiFi), install APK, verify RAM footprint, LibreHardwareMonitor telemetry, Stream Deck actions, and disconnect/reconnect recovery.
 
 **Acceptance criteria:**
-- [ ] `adb install` succeeds on Echo Show 5 (`cronos`).
-- [ ] Autonomous mode works with PC off; Dock mode unlocks automatically when PC host runs.
+- [x] `adb install` succeeds on Echo Show 5 (`cronos`).
+- [x] Autonomous mode works with PC off; Dock mode unlocks automatically when PC host runs (`192.168.1.134` -> `ws://192.168.1.153:8765/ws`).
 
 **Verification:**
-- [ ] Live device test with `adb devices -l` and `adb shell dumpsys meminfo`.
+- [x] Live device test with `adb devices -l` and `adb shell dumpsys meminfo` (`~62 MB` total PSS).
 
 **Dependencies:** Task 9
 

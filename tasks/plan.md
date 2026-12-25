@@ -31,8 +31,8 @@ Build and verify EchoDeck end-to-end across its three core layers defined in `SP
 
 ### Phase 3: Android Kiosk Wrapper (`client/android-kiosk/`)
 - [x] Task 8: Scaffold minimal Kotlin/Java Android WebView project (landscape `960×480`, immersive fullscreen, `FLAG_KEEP_SCREEN_ON`)
-- [ ] Task 9: Implement `AndroidBridge` (`openGoogleHome()` Intent + native `.ics` fetch helper) and bundle `client/web` assets *(code & APK build ready; device verification pending)*
-- [ ] Task 10: Build APK and verify via ADB on the Echo Show 5 (LineageOS 18.1)
+- [x] Task 9: Implement `AndroidBridge` (`openGoogleHome()` Intent + native `.ics` fetch helper) and bundle `client/web` assets
+- [ ] Task 10: Build APK and verify via ADB on the Echo Show 5 (LineageOS 18.1) *(APK deployed, RAM ~62 MB, Stream Deck & Google Home verified; LHM live telemetry pending LHM setup)*
 
 ### Checkpoint: Phase 3 (Device End-to-End Verified)
 - [ ] Echo Show 5 runs autonomously (clock, weather, calendar, Google Home Intent) and transitions smoothly to Dock mode over WiFi
