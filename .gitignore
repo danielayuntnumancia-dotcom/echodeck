@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+
+# Environment & secrets
+.env
+.env.*
+*.pem
+*.key
+*.jks
+*.keystore
+
+# Android / Gradle / IDE
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+*.apk
+*.aab
+.vscode/
+
+# OS & logs
+.DS_Store
+Thumbs.db
+*.log

@@ -1,0 +1,56 @@
+{
+  "server": {
+    "host": "0.0.0.0",
+    "port": 8765,
+    "telemetry_interval_sec": 1.0,
+    "lhm_url": "http://localhost:8085/data.json"
+  },
+  "pages": [
+    {
+      "id": "main",
+      "title": "Principal",
+      "buttons": [
+        {
+          "id": "open_obs",
+          "label": "OBS Studio",
+          "icon": "video",
+          "color": "#2563eb",
+          "action": {
+            "type": "command",
+            "value": "start obs64"
+          }
+        },
+        {
+          "id": "mute_audio",
+          "label": "Mute Audio",
+          "icon": "volume-x",
+          "color": "#dc2626",
+          "action": {
+            "type": "hotkey",
+            "value": ["volumemute"]
+          }
+        },
+        {
+          "id": "open_explorer",
+          "label": "Explorador",
+          "icon": "folder",
+          "color": "#d97706",
+          "action": {
+            "type": "command",
+            "value": "explorer"
+          }
+        },
+        {
+          "id": "lock_pc",
+          "label": "Bloquear PC",
+          "icon": "lock",
+          "color": "#475569",
+          "action": {
+            "type": "command",
+            "value": "rundll32.exe user32.dll,LockWorkStation"
+          }
+        }
+      ]
+    }
+  ]
+}

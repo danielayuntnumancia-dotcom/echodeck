@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=960, height=480, initial-scale=1.0, user-scalable=no" />
+  <title>EchoDeck</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <div class="status">
+        <span id="conn-dot" class="dot offline"></span>
+        <span id="conn-text">Modo Autónomo</span>
+      </div>
+      <nav class="tabs">
+        <button class="tab active" data-view="home">Inicio</button>
+        <button class="tab dock-only" data-view="monitor" disabled>Monitor PC</button>
+        <button class="tab dock-only" data-view="deck" disabled>Stream Deck</button>
+      </nav>
+    </header>
+
+    <main>
+      <section id="view-home" class="view active">
+        <div class="home-grid">
+          <div class="clock-panel">
+            <div id="clock">--:--</div>
+            <div id="date">--</div>
+            <div id="weather">Cargando tiempo...</div>
+          </div>
+          <div class="side-panel">
+            <div class="calendar-box">
+              <h3>Próximos eventos</h3>
+              <ul id="calendar-list">
+                <li>Configura tu URL .ics en app.js</li>
+              </ul>
+            </div>
+            <button id="btn-google-home" class="home-btn">Abrir Google Home</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="view-monitor" class="view">
+        <div class="telemetry-grid">
+          <div class="metric"><span>CPU</span><strong id="m-cpu">--%</strong><small id="m-cpu-t">--°C</small></div>
+          <div class="metric"><span>GPU</span><strong id="m-gpu">--%</strong><small id="m-gpu-t">--°C</small></div>
+          <div class="metric"><span>RAM</span><strong id="m-ram">-- GB</strong><small id="m-ram-tot">de -- GB</small></div>
+          <div class="metric"><span>Disco C:</span><strong id="m-disk">--%</strong><small>Uso</small></div>
+        </div>
+      </section>
+
+      <section id="view-deck" class="view">
+        <div id="deck-grid" class="deck-grid"></div>
+      </section>
+    </main>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
