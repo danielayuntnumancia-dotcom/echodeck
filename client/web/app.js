@@ -304,6 +304,33 @@ function renderCalendarEvents(events) {
   });
 }
 
+let bridgeSeq = 0;
+const pendingBridgeFetches = new Map();
+
+window.__onAndroidFetchResult = function (callbackId, ok, payload) {
+  const pending = pendingBridgeFetches.get(callbackId);
+  if (!pending) return;
+  pendingBridgeFetches.delete(callbackId);
+  clearTimeout(pending.timer);
+  if (ok) {
+    pending.resolve(payload);
+  } else {
+    pending.reject(new Error(payload || "Android fetch error"));
+  }
+};
+
+function fetchTextViaBridge(url) {
+  return new Promise((resolve, reject) => {
+    const callbackId = `cb_${++bridgeSeq}`;
+    const timer = setTimeout(() => {
+      pendingBridgeFetches.delete(callbackId);
+      reject(new Error("Timeout al descargar calendario"));
+    }, 10000);
+    pendingBridgeFetches.set(callbackId, { resolve, reject, timer });
+    window.AndroidBridge.fetchTextAsync(url, callbackId);
+  });
+}
+
 async function updateCalendar() {
   if (!settings.icsUrl) {
     renderCalendarMessage("Configura tu URL .ics en Ajustes");
@@ -316,7 +343,9 @@ async function updateCalendar() {
 
   try {
     let text = "";
-    if (window.AndroidBridge && typeof window.AndroidBridge.fetchText === "function") {
+    if (window.AndroidBridge && typeof window.AndroidBridge.fetchTextAsync === "function") {
+      text = await fetchTextViaBridge(settings.icsUrl);
+    } else if (window.AndroidBridge && typeof window.AndroidBridge.fetchText === "function") {
       text = await Promise.resolve(window.AndroidBridge.fetchText(settings.icsUrl));
     } else {
       const res = await fetch(settings.icsUrl);

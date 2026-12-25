@@ -174,11 +174,11 @@
 **Description:** Create the minimal Gradle/Kotlin (or Java) Android project in `client/android-kiosk/` targeting Android 11 (API 30, LineageOS 18.1) with fixed landscape orientation, immersive fullscreen, `FLAG_KEEP_SCREEN_ON`, and local asset loading.
 
 **Acceptance criteria:**
-- [ ] Project compiles cleanly into a debug APK.
+- [x] Project compiles cleanly into a debug APK.
 - [ ] App launches fullscreen in landscape with `FLAG_KEEP_SCREEN_ON` and loads `file:///android_asset/web/index.html`.
 
 **Verification:**
-- [ ] Gradle build succeeds (`assembleDebug`) with zero errors.
+- [x] Gradle build succeeds (`assembleDebug`) with zero errors.
 
 **Dependencies:** Task 7
 

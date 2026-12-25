@@ -30,8 +30,8 @@ Build and verify EchoDeck end-to-end across its three core layers defined in `SP
 - [x] UI verified at `960×480` in browser/DevTools in both Autonomous mode and Dock mode connected to local `server/main.py`
 
 ### Phase 3: Android Kiosk Wrapper (`client/android-kiosk/`)
-- [ ] Task 8: Scaffold minimal Kotlin/Java Android WebView project (landscape `960×480`, immersive fullscreen, `FLAG_KEEP_SCREEN_ON`)
-- [ ] Task 9: Implement `AndroidBridge` (`openGoogleHome()` Intent + native `.ics` fetch helper) and bundle `client/web` assets
+- [x] Task 8: Scaffold minimal Kotlin/Java Android WebView project (landscape `960×480`, immersive fullscreen, `FLAG_KEEP_SCREEN_ON`)
+- [ ] Task 9: Implement `AndroidBridge` (`openGoogleHome()` Intent + native `.ics` fetch helper) and bundle `client/web` assets *(code & APK build ready; device verification pending)*
 - [ ] Task 10: Build APK and verify via ADB on the Echo Show 5 (LineageOS 18.1)
 
 ### Checkpoint: Phase 3 (Device End-to-End Verified)

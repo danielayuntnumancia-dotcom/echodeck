@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=960, height=480, initial-scale=1.0, user-scalable=no" />
+  <title>EchoDeck</title>
+  <link rel="icon" href="data:," />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <div class="status">
+        <span id="conn-dot" class="dot offline" aria-hidden="true"></span>
+        <span id="conn-text">Modo Autónomo</span>
+        <span id="ack-toast" class="ack-toast" role="status" aria-live="polite" hidden></span>
+      </div>
+      <nav class="tabs" aria-label="Vistas principales">
+        <button type="button" class="tab active" data-view="home">Inicio</button>
+        <button type="button" class="tab dock-only" data-view="monitor" disabled>Monitor PC</button>
+        <button type="button" class="tab dock-only" data-view="deck" disabled>Stream Deck</button>
+        <button type="button" id="btn-night" class="tab tab-settings" aria-pressed="false" title="Modo Noche">Noche</button>
+        <button type="button" id="btn-settings" class="tab tab-settings" aria-label="Ajustes" title="Ajustes">Ajustes</button>
+      </nav>
+    </header>
+
+    <main>
+      <section id="view-home" class="view active">
+        <div class="home-grid">
+          <div class="clock-panel">
+            <div id="clock">--:--</div>
+            <div id="date">--</div>
+            <div id="weather">Cargando tiempo...</div>
+          </div>
+          <div class="side-panel">
+            <div class="calendar-box">
+              <h3>Próximos eventos</h3>
+              <ul id="calendar-list">
+                <li>Configura tu URL .ics en Ajustes</li>
+              </ul>
+            </div>
+            <button type="button" id="btn-google-home" class="home-btn">Abrir Google Home</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="view-monitor" class="view">
+        <div class="telemetry-grid">
+          <div class="metric"><span>CPU</span><strong id="m-cpu">--%</strong><small id="m-cpu-t">--°C</small></div>
+          <div class="metric"><span>GPU</span><strong id="m-gpu">--%</strong><small id="m-gpu-t">--°C</small></div>
+          <div class="metric"><span>RAM</span><strong id="m-ram">-- GB</strong><small id="m-ram-tot">de -- GB</small></div>
+          <div class="metric"><span>Disco C:</span><strong id="m-disk">--%</strong><small>Uso</small></div>
+        </div>
+      </section>
+
+      <section id="view-deck" class="view">
+        <div id="deck-pages" class="deck-pages" role="tablist" aria-label="Páginas de Stream Deck"></div>
+        <div id="deck-grid" class="deck-grid"></div>
+      </section>
+    </main>
+
+    <div id="night-wake-layer" class="night-wake-layer" hidden role="button" tabindex="0" aria-label="Tocar para despertar la pantalla"></div>
+
+    <div id="settings-modal" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <form id="settings-form" class="modal-card">
+        <div class="modal-header">
+          <h2 id="settings-title">Ajustes de EchoDeck</h2>
+          <button type="button" id="btn-settings-close" class="btn-secondary" aria-label="Cerrar ajustes">Cerrar</button>
+        </div>
+        <div class="settings-grid">
+          <label class="field field-wide" for="cfg-ws-url">
+            <span>WebSocket del PC</span>
+            <input id="cfg-ws-url" name="wsUrl" type="text" placeholder="ws://192.168.1.153:8765/ws" autocomplete="off" />
+          </label>
+          <label class="field" for="cfg-lat">
+            <span>Latitud (Open-Meteo)</span>
+            <input id="cfg-lat" name="weatherLat" type="number" step="0.0001" />
+          </label>
+          <label class="field" for="cfg-lon">
+            <span>Longitud (Open-Meteo)</span>
+            <input id="cfg-lon" name="weatherLon" type="number" step="0.0001" />
+          </label>
+          <label class="field field-wide" for="cfg-ics-url">
+            <span>URL privada Google Calendar (.ics)</span>
+            <input id="cfg-ics-url" name="icsUrl" type="url" placeholder="https://calendar.google.com/calendar/ical/.../basic.ics" autocomplete="off" />
+          </label>
+          <label class="field" for="cfg-night-start">
+            <span>Inicio Modo Noche</span>
+            <input id="cfg-night-start" name="nightStart" type="time" />
+          </label>
+          <label class="field" for="cfg-night-end">
+            <span>Fin Modo Noche</span>
+            <input id="cfg-night-end" name="nightEnd" type="time" />
+          </label>
+        </div>
+        <div class="modal-actions">
+          <span id="settings-error" class="form-error" role="alert" hidden></span>
+          <button type="button" id="btn-settings-cancel" class="btn-secondary">Cancelar</button>
+          <button type="submit" id="btn-settings-save" class="btn-primary">Guardar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
